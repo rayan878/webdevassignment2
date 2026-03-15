@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Async Weather Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
+        background: linear-gradient(135deg, #1d2b64, #1a2a6c);
+        min-height: 100vh;
+        padding: 40px;
+        color: white;
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 30px;
+    }
+
+    #main-container {
+        display: flex;
+        gap: 20px;
+    }
+
+    #search-main-container {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        width: 350px;
+    }
+
+    .card {
+        background: white;
+        color: black;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    #weather-info-main {
+        flex: 1;
+    }
+
+    form {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+    }
+
+    input {
+        flex: 1;
+        padding: 8px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+    }
+
+    button {
+        background: #ff6b35;
+        color: white;
+        border: none;
+        padding: 8px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #ff5722;
+    }
+
+    #search-history-list div {
+        padding: 5px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+    }
+
+    #search-history-list div:hover {
+        background: #f5f5f5;
+    }
+
+    #fetched-data-container {
+        margin-top: 10px;
+        font-size: 16px;
+        line-height: 1.6;
+    }
+
+    #console-box {
+        background: white;
+        color: black;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 20px;
+    }
+
+    #console-log {
+        background: #1e1e1e;
+        color: #00ff9c;
+        padding: 10px;
+        border-radius: 5px;
+        margin-top: 10px;
+        font-family: monospace;
+        height: 40px;
+    }
+</style>
+
+<body>
+
+    <h1>Async Weather Tracker</h1>
+
+    <div id="main-container">
+
+        <div id="search-main-container">
+
+            <div class="card">
+                <h3>Search City</h3>
+
+                <form id="weather-form">
+                    <input type="text" id="search-city" placeholder="Enter city name">
+                    <button type="submit">Search</button>
+                </form>
+
+            </div>
+
+            <div class="card">
+                <h3>Search History</h3>
+                <div id="search-history-list"></div>
+            </div>
+
+        </div>
+
+        <div id="weather-info-main" class="card">
+            <h3>Weather Info</h3>
+            <div id="fetched-data-container"></div>
+        </div>
+
+    </div>
+
+    <div id="console-box">
+        <h3>Console – Event Loop</h3>
+        <div id="console-log"></div>
+    </div>
+
+</body>
+
+<script>
+    let API_KEY = "af9f63c59a649f27d602b96a43d0bd14";
+
+    let form = document.querySelector("#weather-form");
+    let cityInput = document.querySelector("#search-city");
+    let weatherContainer = document.querySelector("#fetched-data-container");
+    let historyList = document.querySelector("#search-history-list");
+
+    function logConsole(message) {
+        document.querySelector("#console-log").innerText = message;
+        console.log(message);
+    }
+
+    logConsole("Script Loaded");
+
+    window.onload = loadHistory;
+
+
+    async function getWeather(city) {
+
+        logConsole("Function started");
+
+        try {
+
+            logConsole("Before fetch");
+
+            let response = await fetch(
+                `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`
+            );
+
+            logConsole("After fetch response");
+
+            if (!response.ok) {
+                throw new Error("City not found");
+            }
+
+            let data = await response.json();
+
+            displayWeather(data);
+            saveHistory(city);
+
+        }
+
+        catch (error) {
+
+            weatherContainer.innerHTML =
+                `<p style="color:red;">Error: ${error.message}</p>`;
+
+            console.error(error);
+
+        }
+
+    }
+
+
+
+
+    function displayWeather(data) {
+
+        weatherContainer.innerHTML = "";
+
+        let card = document.createElement("div");
+
+        card.innerHTML = `
+<h2>${data.name}</h2>
+<p>Temperature: ${data.main.temp} °C</p>
+<p>Weather: ${data.weather[0].description}</p>
+<p>Humidity: ${data.main.humidity}</p>
+<p>Wind Speed: ${data.wind.speed}</p>
+`;
+
+        weatherContainer.appendChild(card);
+
+        logConsole("Weather displayed");
+
+    }
+
+
+
+
+    function saveHistory(city) {
+
+        let cities = JSON.parse(localStorage.getItem("weatherHistory")) || [];
+
+        if (!cities.includes(city)) {
+            cities.push(city);
+        }
+
+        localStorage.setItem("weatherHistory", JSON.stringify(cities));
+
+        loadHistory();
+
+    }
+
+
+
+    function loadHistory() {
+
+        historyList.innerHTML = "";
+
+        let cities = JSON.parse(localStorage.getItem("weatherHistory")) || [];
+
+        cities.forEach(city => {
+
+            let div = document.createElement("div");
+            div.innerText = city;
+
+            div.addEventListener("click", () => {
+
+                logConsole("History city clicked");
+
+                getWeather(city);
+
+            });
+
+            historyList.appendChild(div);
+
+        });
+
+    }
+
+
+    form.addEventListener("submit", (e) => {
+
+        e.preventDefault();
+
+        let city = cityInput.value.trim();
+
+        if (city === "") {
+            alert("Enter city name");
+            return;
+        }
+
+        getWeather(city);
+
+    });
+
+
+
+    function promiseExample(city) {
+
+        fetch(
+            `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}`
+        )
+
+            .then(response => response.json())
+
+            .then(data => {
+
+                console.log("Promise data:", data);
+
+            })
+
+            .catch(error => {
+
+                console.error("Promise error:", error);
+
+            });
+
+    }
+</script>
+
+</html>
